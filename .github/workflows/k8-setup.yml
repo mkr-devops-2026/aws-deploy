@@ -47,7 +47,7 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./modules/k8s
-        run: terraform init
+        run: terraform init -migrate-state -force-copy -input=false
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
