@@ -1,0 +1,19 @@
+variable "region" {
+  default = "us-east-1"
+}
+
+variable "key_name" {
+  description = "EC2 key pair name"
+  default = "aws-key1.pem"
+}
+variable "instance_type" {
+  default = "t3.micro"
+}
+
+variable "master_count" {
+  default = 1
+}
+
+variable "worker_count" {
+  default = 2
+}
