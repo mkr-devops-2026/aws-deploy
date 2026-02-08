@@ -4,7 +4,7 @@ variable "region" {
 
 variable "key_name" {
   description = "EC2 key pair name"
-  default = "aws-key1.pem"
+  default = "aws-key1"
 }
 variable "instance_type" {
   default = "t3.micro"

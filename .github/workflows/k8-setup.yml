@@ -9,11 +9,12 @@ on:
         default: apply
         type: choice
         options:
+          - plan
           - apply
           - destroy
 
 jobs:
-  terraform:
+  k8s-infra-terraform:
     runs-on: ubuntu-latest
 
     # defaults:
@@ -48,7 +49,9 @@ jobs:
 
       - name: Terraform Apply or Destroy
         run: |
-          if [ "${{ github.event.inputs.action }}" == "apply" ]; then
+          if [ "${{ github.event.inputs.action }}" == "plan" ]; then
+            terraform plan -auto-approve
+          else if [ "${{ github.event.inputs.action }}" == "apply" ]; then
             terraform apply -auto-approve
           else
             terraform destroy -auto-approve
