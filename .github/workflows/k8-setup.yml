@@ -17,9 +17,9 @@ jobs:
   k8s-infra-terraform:
     runs-on: ubuntu-latest
 
-    # defaults:
-    #   run:
-    #     working-directory: modules/K8s   # 👈 EXACT path based on your structure
+    defaults:
+      run:
+        working-directory: modules/k8s
 
     steps:
       - name: Checkout code
@@ -27,9 +27,6 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v2
-      
-      - name: Change to K8s directory
-        run: cd modules/k8s
 
       - name: Terraform Init
         run: terraform init
@@ -51,7 +48,7 @@ jobs:
         run: |
           if [ "${{ github.event.inputs.action }}" == "plan" ]; then
             terraform plan -auto-approve
-          else if [ "${{ github.event.inputs.action }}" == "apply" ]; then
+          elif [ "${{ github.event.inputs.action }}" == "apply" ]; then
             terraform apply -auto-approve
           else
             terraform destroy -auto-approve
