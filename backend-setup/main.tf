@@ -20,6 +20,10 @@ resource "aws_s3_bucket" "terraform_state" {
     Name        = "terraform-state"
     Environment = "production"
   }
+
+  lifecycle {
+    prevent_destroy = false
+  }
 }
 
 # Enable versioning
@@ -67,6 +71,10 @@ resource "aws_dynamodb_table" "terraform_lock" {
     Name        = "terraform-lock"
     Environment = "production"
   }
+
+  lifecycle {
+    prevent_destroy = false
+  }
 }
 
 # Output the S3 bucket name and DynamoDB table name
@@ -76,19 +84,19 @@ output "s3_bucket" {
 }
 
 output "dynamodb_table" {
-  value       = aws_dynamodb_table.terraform_lock.name
+  value       = var.lock_table_name
   description = "DynamoDB table name for state locking"
 }
 
 output "backend_config" {
   value = <<-EOT
-    backend "s3" {
-      bucket         = "${aws_s3_bucket.terraform_state.id}"
-      key            = "k8s/terraform.tfstate"
-      region         = "${var.region}"
-      dynamodb_table = "${aws_dynamodb_table.terraform_lock.name}"
-      encrypt        = true
-    }
+backend "s3" {
+  bucket         = "${aws_s3_bucket.terraform_state.id}"
+  key            = "k8s/terraform.tfstate"
+  region         = "${var.region}"
+  dynamodb_table = "${var.lock_table_name}"
+  encrypt        = true
+}
   EOT
   description = "Backend configuration to use in your k8s module"
 }
