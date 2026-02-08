@@ -28,7 +28,7 @@ jobs:
         uses: hashicorp/setup-terraform@v2
       
       - name: Change to K8s directory
-        run: cd modules/K8s
+        run: cd modules/k8s
 
       - name: Terraform Init
         run: terraform init
