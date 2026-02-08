@@ -8,8 +8,59 @@ data "aws_ami" "ubuntu" {
   }
 }
 
+resource "aws_vpc" "k8s_vpc" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = true
+  enable_dns_support   = true
+
+  tags = {
+    Name = "k8s-vpc"
+  }
+}
+
+resource "aws_subnet" "k8s_subnet" {
+  vpc_id            = aws_vpc.k8s_vpc.id
+  cidr_block        = "10.0.1.0/24"
+  availability_zone = data.aws_availability_zones.available.names[0]
+
+  tags = {
+    Name = "k8s-subnet"
+  }
+}
+
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
+resource "aws_internet_gateway" "k8s_igw" {
+  vpc_id = aws_vpc.k8s_vpc.id
+
+  tags = {
+    Name = "k8s-igw"
+  }
+}
+
+resource "aws_route_table" "k8s_rt" {
+  vpc_id = aws_vpc.k8s_vpc.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.k8s_igw.id
+  }
+
+  tags = {
+    Name = "k8s-rt"
+  }
+}
+
+resource "aws_route_table_association" "k8s_rta" {
+  subnet_id      = aws_subnet.k8s_subnet.id
+  route_table_id = aws_route_table.k8s_rt.id
+}
+
 resource "aws_security_group" "k8s_sg" {
-  name = "k8s-sg"
+  name   = "k8s-sg"
+  vpc_id = aws_vpc.k8s_vpc.id
 
   ingress {
     from_port   = 22
@@ -38,14 +89,21 @@ resource "aws_security_group" "k8s_sg" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  tags = {
+    Name = "k8s-sg"
+  }
 }
 
 resource "aws_instance" "master" {
-  count         = var.master_count
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = "t3.micro"
-  key_name      = var.key_name
-  security_groups = [aws_security_group.k8s_sg.name]
+  count                = var.master_count
+  ami                  = data.aws_ami.ubuntu.id
+  instance_type        = "t3.micro"
+  key_name             = var.key_name
+  subnet_id            = aws_subnet.k8s_subnet.id
+  security_groups      = []
+  vpc_security_group_ids = [aws_security_group.k8s_sg.id]
+  associate_public_ip_address = true
 
   root_block_device {
     volume_type           = "gp2"
@@ -61,11 +119,14 @@ resource "aws_instance" "master" {
 }
 
 resource "aws_instance" "worker" {
-  count         = var.worker_count
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = "t3.micro"
-  key_name      = var.key_name
-  security_groups = [aws_security_group.k8s_sg.name]
+  count                = var.worker_count
+  ami                  = data.aws_ami.ubuntu.id
+  instance_type        = "t3.micro"
+  key_name             = var.key_name
+  subnet_id            = aws_subnet.k8s_subnet.id
+  security_groups      = []
+  vpc_security_group_ids = [aws_security_group.k8s_sg.id]
+  associate_public_ip_address = true
 
   root_block_device {
     volume_type           = "gp2"

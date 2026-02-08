@@ -28,6 +28,26 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v2
 
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Create S3 backend bucket (if not exists)
+        run: |
+          aws s3 ls s3://k8s-terraform-state 2>/dev/null || aws s3 mb s3://k8s-terraform-state --region us-east-1
+          aws s3api put-bucket-versioning --bucket k8s-terraform-state --versioning-configuration Status=Enabled
+          aws s3api put-bucket-encryption --bucket k8s-terraform-state --server-side-encryption-configuration '{"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]}'
+        continue-on-error: true
+
+      - name: Create DynamoDB table (if not exists)
+        run: |
+          aws dynamodb describe-table --table-name terraform-lock --region us-east-1 2>/dev/null || \
+          aws dynamodb create-table --table-name terraform-lock --attribute-definitions AttributeName=LockID,AttributeType=S --key-schema AttributeName=LockID,KeyType=HASH --provisioned-throughput ReadCapacityUnits=5,WriteCapacityUnits=5 --region us-east-1
+        continue-on-error: true
+
       - name: Terraform Init
         run: terraform init
         env:
@@ -46,6 +66,8 @@ jobs:
         run: terraform plan
         env:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
@@ -53,7 +75,7 @@ jobs:
       - name: Terraform Apply or Destroy
         run: |
           if [ "${{ github.event.inputs.action }}" == "plan" ]; then
-            terraform plan -auto-approve
+            terraform plan
           elif [ "${{ github.event.inputs.action }}" == "apply" ]; then
             terraform apply -auto-approve
           else
@@ -61,6 +83,8 @@ jobs:
           fi
         env:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
