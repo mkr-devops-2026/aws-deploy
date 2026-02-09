@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "Choose action: apply or destroy"
+        description: "Choose action: plan, apply or destroy"
         required: true
         default: plan
         type: choice
@@ -19,7 +19,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: ./
+        working-directory: ./K8s   # Root Terraform module
 
     steps:
       - name: Checkout code
@@ -35,34 +35,38 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
 
+      # =========================
+      # Backend setup (ONLY on apply)
+      # =========================
       - name: Setup Backend (S3 + DynamoDB)
+        if: github.event.inputs.action == 'apply'
         working-directory: ./backend-setup
         run: |
-          terraform init
+          terraform init -input=false
           terraform apply -auto-approve
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
 
+      # =========================
+      # Terraform Init
+      # =========================
       - name: Terraform Init
-        working-directory: ./modules/k8s
-        run: terraform init -migrate-state -force-copy -input=false
+        run: terraform init -migrate-state -force-copy -input=false -lock-timeout=5m
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
 
       - name: Terraform Validate
-        working-directory: ./modules/k8s
         run: terraform validate
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-1
 
+      # =========================
+      # Terraform Plan
+      # =========================
       - name: Terraform Plan
-        working-directory: ./modules/k8s
+        if: github.event.inputs.action == 'plan'
         run: terraform plan
         env:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
@@ -72,16 +76,26 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
 
-      - name: Terraform Apply or Destroy
-        working-directory: ./modules/k8s
-        run: |
-          if [ "${{ github.event.inputs.action }}" == "plan" ]; then
-            terraform plan
-          elif [ "${{ github.event.inputs.action }}" == "apply" ]; then
-            terraform apply -auto-approve
-          else
-            terraform destroy -auto-approve
-          fi
+      # =========================
+      # Terraform Apply
+      # =========================
+      - name: Terraform Apply
+        if: github.event.inputs.action == 'apply'
+        run: terraform apply -auto-approve
+        env:
+          TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+
+      # =========================
+      # Terraform Destroy (infra only, NOT backend)
+      # =========================
+      - name: Terraform Destroy
+        if: github.event.inputs.action == 'destroy'
+        run: terraform destroy -auto-approve
         env:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
           TF_VAR_master_count: "1"
