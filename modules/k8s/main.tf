@@ -111,7 +111,7 @@ resource "aws_instance" "master" {
     delete_on_termination = true
   }
 
-  user_data = file("${path.root}/../../scripts/master.sh")
+  user_data = file("${path.module}/../../scripts/master.sh")
 
   tags = {
     Name = "k8s-master-${count.index}"
@@ -134,7 +134,7 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  user_data = file("${path.root}/../../scripts/worker.sh")
+  user_data = file("${path.module}/../../scripts/worker.sh")
 
   tags = {
     Name = "k8s-worker-${count.index}"
