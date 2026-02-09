@@ -38,16 +38,16 @@ jobs:
       # =========================
       # Backend setup (ONLY on apply)
       # =========================
-      - name: Setup Backend (S3 + DynamoDB)
-        if: ${{ github.event.inputs.action != 'destroy' }}
-        working-directory: ./backend-setup
-        run: |
-          terraform init -input=false
-          terraform apply -auto-approve
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-1
+    #   - name: Setup Backend (S3 + DynamoDB)
+    #     if: ${{ github.event.inputs.action != 'destroy' }}
+    #     working-directory: ./backend-setup
+    #     run: |
+    #       terraform init -input=false
+    #       terraform apply -auto-approve
+    #     env:
+    #       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+    #       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    #       AWS_DEFAULT_REGION: us-east-1
 
       # =========================
       # Terraform Init
