@@ -39,7 +39,7 @@ jobs:
       # Backend setup (ONLY on apply)
       # =========================
       - name: Setup Backend (S3 + DynamoDB)
-        if: github.event.inputs.action == 'apply'
+        if: ${{ github.event.inputs.action != 'destroy' }}
         working-directory: ./backend-setup
         run: |
           terraform init -input=false
