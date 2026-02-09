@@ -19,7 +19,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: ./K8s   # Root Terraform module
+        working-directory: ./k8s   # Root Terraform module
 
     steps:
       - name: Checkout code
