@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
-
+exec > >(tee /var/log/worker-setup.log | logger -t worker-setup) 2>&1
 # Unique hostname based on IP last octet
 IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
 HOSTNAME="k8s-worker-$${IP_LAST}"
@@ -55,9 +55,14 @@ echo "===== Enable IP forwarding ====="
 echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 
-echo "===== Reset kubeadm state (idempotency) ====="
+echo "===== Reset kubeadm state ====="
 sudo kubeadm reset -f || true
 sudo rm -rf /etc/cni/net.d /etc/kubernetes
+
+echo "===== Verify containerd ====="
+sudo systemctl enable containerd
+sudo systemctl restart containerd
+[ -S /var/run/containerd/containerd.sock ] || { echo "ERROR: containerd socket missing"; exit 1; }
 
 echo "===== Join cluster ====="
 sudo ${JOIN_COMMAND}

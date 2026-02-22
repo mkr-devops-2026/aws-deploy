@@ -113,26 +113,30 @@ resource "aws_instance" "master" {
 # =====================
 # FETCH JOIN COMMAND
 # =====================
-# resource "null_resource" "get_join_command" {
-#   depends_on = [aws_instance.master]
+resource "null_resource" "get_join_command" {
+  depends_on = [aws_instance.master]
 
-#   provisioner "remote-exec" {
-#     inline = [
-#       "echo 'Waiting for joincommand.sh to be created...'",
-#       "while [ ! -f /tmp/joincommand.sh ]; do sleep 15; done",
-#       "echo 'Join command file found:'",
-#       "cat /tmp/joincommand.sh"
-#     ]
+  provisioner "remote-exec" {
+    inline = [
+      # Wait until join-command.sh exists
+      "while [ ! -f /home/ubuntu/join-command.sh ]; do sleep 10; done",
+      "cat /home/ubuntu/join-command.sh"
+    ]
 
-#     connection {
-#       type        = "ssh"
-#       host        = aws_instance.master[0].public_ip
-#       user        = "ubuntu"
-#       private_key = var.private_key
-#       timeout     = "10m"
-#     }
-#   }
-# }
+    connection {
+      type        = "ssh"
+      host        = aws_instance.master[0].public_ip
+      user        = "ubuntu"
+      private_key = var.private_key
+      timeout     = "10m"
+    }
+  }
+}
+
+# Capture the join command output
+output "join_command" {
+  value = null_resource.get_join_command.provisioner[0].inline
+}
 
 # =====================
 # WORKER NODES
@@ -153,11 +157,11 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  # depends_on = [null_resource.get_join_command]
+  depends_on = [null_resource.get_join_command]
 
   user_data = templatefile("${path.module}/../../scripts/worker.sh", {
     MASTER_IP    = aws_instance.master[0].private_ip
-    JOIN_COMMAND = "kubeadm join ${aws_instance.master[0].private_ip}:6443 --token REPLACED --discovery-token-ca-cert-hash REPLACED"
+    JOIN_COMMAND = chomp(null_resource.get_join_command.provisioner[0].inline)
   })
 
   tags = {
