@@ -1,10 +1,13 @@
 #!/bin/bash
 set -e
 
-echo "===== Setting hostname ====="
-IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
-HOSTNAME="k8s-worker-$${IP_LAST}"
+i=0
+HOSTNAME="k8s-worker$i"
+echo "Setting hostname to $HOSTNAME"
 sudo hostnamectl set-hostname "$HOSTNAME"
+
+# Increment if you want for next use
+((i++))
 
 echo "===== Disable swap ====="
 sudo swapoff -a
@@ -33,22 +36,16 @@ sudo apt-get update -y
 sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release conntrack socat
 
 echo "===== Install containerd ====="
-sudo apt-get install -y containerd || { echo "ERROR: containerd failed to install"; exit 1; }
+sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
 sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
-sudo systemctl enable containerd
 sudo systemctl restart containerd
-[ -S /var/run/containerd/containerd.sock ] || { echo "ERROR: containerd socket missing"; exit 1; }
+sudo systemctl enable containerd
 
 echo "===== Install Kubernetes packages ====="
-sudo mkdir -p /etc/apt/keyrings
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key \
-  | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] \
-https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" \
-  | sudo tee /etc/apt/sources.list.d/kubernetes.list
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
 sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
