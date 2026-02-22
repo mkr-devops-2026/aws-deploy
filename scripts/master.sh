@@ -70,8 +70,24 @@ kubectl get nodes
 echo "===== Install Flannel CNI ====="
 kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml
 
+
+
 echo "===== Wait for control plane ====="
 sleep 30
+mkdir -p $HOME/.kube
+sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+# Only add KUBECONFIG to .bashrc if not already present
+grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || \
+    echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
+
+# Apply for current session
+export KUBECONFIG=$HOME/.kube/config
+echo $KUBECONFIG 
+# Test kubectl
+kubectl get nodes
+
 
 echo "===== Generate join command ====="
 kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh
