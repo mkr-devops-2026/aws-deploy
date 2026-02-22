@@ -96,13 +96,13 @@ resource "aws_security_group" "k8s_sg" {
 }
 
 resource "aws_instance" "master" {
-  count                = var.master_count
-  ami                  = data.aws_ami.ubuntu.id
-  instance_type        = "t3.micro"
-  key_name             = var.key_name
-  subnet_id            = aws_subnet.k8s_subnet.id
-  security_groups      = []
-  vpc_security_group_ids = [aws_security_group.k8s_sg.id]
+  count                       = var.master_count
+  ami                         = data.aws_ami.ubuntu.id
+  instance_type               = "t3.micro"
+  key_name                    = var.key_name
+  subnet_id                   = aws_subnet.k8s_subnet.id
+  security_groups             = []
+  vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
 
   root_block_device {
@@ -119,13 +119,13 @@ resource "aws_instance" "master" {
 }
 
 resource "aws_instance" "worker" {
-  count                = var.worker_count
-  ami                  = data.aws_ami.ubuntu.id
-  instance_type        = "t3.micro"
-  key_name             = var.key_name
-  subnet_id            = aws_subnet.k8s_subnet.id
-  security_groups      = []
-  vpc_security_group_ids = [aws_security_group.k8s_sg.id]
+  count                       = var.worker_count
+  ami                         = data.aws_ami.ubuntu.id
+  instance_type               = "t3.micro"
+  key_name                    = var.key_name
+  subnet_id                   = aws_subnet.k8s_subnet.id
+  security_groups             = []
+  vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
 
   root_block_device {
