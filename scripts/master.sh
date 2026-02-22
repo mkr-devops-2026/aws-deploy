@@ -68,3 +68,4 @@ kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh
 chmod +x /home/ubuntu/join-command.sh
 
 echo "===== Master setup completed ====="
+
