@@ -92,7 +92,7 @@ jobs:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
           TF_VAR_master_count: "1"
           TF_VAR_worker_count: "2"
-          TF_VAR_private_key_path: "${{ github.workspace }}/aws-key1.pem"
+          TF_VAR_private_key: ${{ secrets.AWS_PEM_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
@@ -107,7 +107,7 @@ jobs:
           TF_VAR_key_name: ${{ secrets.KEY_NAME }}
           TF_VAR_master_count: "1"
           TF_VAR_worker_count: "2"
-          TF_VAR_private_key_path: "${{ github.workspace }}/aws-key1.pem"
+          TF_VAR_private_key: ${{ secrets.AWS_PEM_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
