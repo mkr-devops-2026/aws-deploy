@@ -1,85 +1,72 @@
 #!/bin/bash
 set -e
 
-LOG=/var/log/k8s-master.log
-exec > >(tee -a $LOG) 2>&1
+echo "===== Setting hostname ====="
+sudo hostnamectl set-hostname k8s-master
 
-echo "===== MASTER NODE SETUP START ====="
+echo "===== Disable swap ====="
+sudo swapoff -a
+sudo sed -i '/ swap / s/^/#/' /etc/fstab
 
-MASTER_IP=$(hostname -I | awk '{print $1}')
-HOSTNAME=k8s-master
-hostnamectl set-hostname $HOSTNAME
-
-cat <<EOF > /etc/hosts
-127.0.0.1 localhost
-$MASTER_IP $HOSTNAME
-EOF
-
-swapoff -a
-sed -i '/ swap / s/^/#/g' /etc/fstab
-
-cat <<EOF > /etc/modules-load.d/k8s.conf
+echo "===== Load kernel modules ====="
+cat <<EOF | sudo tee /etc/modules-load.d/k8s.conf
 overlay
 br_netfilter
 EOF
 
-modprobe overlay
-modprobe br_netfilter
+sudo modprobe overlay
+sudo modprobe br_netfilter
 
-cat <<EOF > /etc/sysctl.d/k8s.conf
-net.bridge.bridge-nf-call-iptables=1
-net.bridge.bridge-nf-call-ip6tables=1
-net.ipv4.ip_forward=1
+echo "===== Sysctl config ====="
+cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
+net.bridge.bridge-nf-call-iptables  = 1
+net.ipv4.ip_forward                 = 1
+net.bridge.bridge-nf-call-ip6tables = 1
 EOF
-sysctl --system
 
-apt-get update -y
-apt-get install -y ca-certificates curl gnupg lsb-release apt-transport-https socat conntrack iptables
+sudo sysctl --system
 
-# containerd
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-echo "deb [signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" > /etc/apt/sources.list.d/docker.list
+echo "===== Install dependencies ====="
+sudo apt-get update -y
+sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release conntrack socat
 
-apt-get update -y
-apt-get install -y containerd.io
-mkdir -p /etc/containerd
-containerd config default > /etc/containerd/config.toml
-sed -i 's/SystemdCgroup = false/SystemdCgroup = true/g' /etc/containerd/config.toml
-systemctl restart containerd
-systemctl enable containerd
+echo "===== Install containerd ====="
+sudo apt-get install -y containerd
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml
+sudo systemctl restart containerd
+sudo systemctl enable containerd
 
-# Kubernetes
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" > /etc/apt/sources.list.d/kubernetes.list
+echo "===== Install Kubernetes packages ====="
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
-apt-get update -y
-apt-get install -y kubelet kubeadm kubectl
-apt-mark hold kubelet kubeadm kubectl
-systemctl enable kubelet
+sudo apt-get update -y
+sudo apt-get install -y kubelet kubeadm kubectl
+sudo apt-mark hold kubelet kubeadm kubectl
 
-kubeadm reset -f || true
-rm -rf /etc/cni/net.d
+echo "===== Reset old cluster if exists ====="
+sudo kubeadm reset -f || true
+sudo rm -rf /etc/kubernetes /var/lib/etcd ~/.kube
 
-kubeadm init --pod-network-cidr=10.244.0.0/16 --cri-socket unix:///run/containerd/containerd.sock
+echo "===== Initialize cluster ====="
+sudo kubeadm init --pod-network-cidr=10.244.0.0/16
 
-mkdir -p /home/ubuntu/.kube
-cp /etc/kubernetes/admin.conf /home/ubuntu/.kube/config
-chown ubuntu:ubuntu /home/ubuntu/.kube/config
+echo "===== Setup kubeconfig ====="
+mkdir -p $HOME/.kube
+sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+echo "export KUBECONFIG=\$HOME/.kube/config" >> ~/.bashrc
+source ~/.bashrc
 
+echo "===== Install Flannel CNI ====="
+kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml
+
+echo "===== Wait for control plane ====="
 sleep 30
 
-su - ubuntu -c "kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml"
+echo "===== Generate join command ====="
+kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh
+chmod +x /home/ubuntu/join-command.sh
 
-# Wait for API
-echo "Waiting for API server..."
-for i in {1..30}; do
-  kubectl get nodes && break
-  sleep 10
-done
-
-# Create join command
-kubeadm token create --print-join-command > /tmp/joincommand.sh
-chmod +x /tmp/joincommand.sh
-
-echo "===== MASTER NODE READY ====="
+echo "===== Master setup completed ====="
