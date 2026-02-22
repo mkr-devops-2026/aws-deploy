@@ -52,13 +52,20 @@ sudo rm -rf /etc/kubernetes /var/lib/etcd ~/.kube
 echo "===== Initialize cluster ====="
 sudo kubeadm init --pod-network-cidr=10.244.0.0/16
 
-echo "===== Setup kubeconfig ====="
+# Setup kubeconfig for kubectl
 mkdir -p $HOME/.kube
 sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
-echo "export KUBECONFIG=\$HOME/.kube/config" >> ~/.bashrc
-source ~/.bashrc
 
+# Add KUBECONFIG to .bashrc if not already present
+grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || \
+    echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
+
+# Apply for current session
+export KUBECONFIG=$HOME/.kube/config
+
+# Test kubectl
+kubectl get nodes
 echo "===== Install Flannel CNI ====="
 kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml
 
