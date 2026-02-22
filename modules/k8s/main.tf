@@ -120,6 +120,7 @@ resource "null_resource" "save_join_command" {
   provisioner "remote-exec" {
     inline = [
       "JOIN_CMD=$(sudo kubeadm token create --print-join-command)",
+      "echo $JOIN_CMD > /home/ubuntu/join-command.sh",
       "aws ssm put-parameter --name '/k8s/join_command' --value \"$JOIN_CMD\" --type String --overwrite"
     ]
 
@@ -132,9 +133,10 @@ resource "null_resource" "save_join_command" {
   }
 }
 
-# Fetch join command from SSM
+# Now workers can read it
 data "aws_ssm_parameter" "join_command" {
-  name = "/k8s/join_command"
+  depends_on = [null_resource.save_join_command]
+  name       = "/k8s/join_command"
 }
 
 # Worker nodes
