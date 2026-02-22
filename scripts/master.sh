@@ -52,17 +52,41 @@ sudo rm -rf /etc/kubernetes /var/lib/etcd ~/.kube
 echo "===== Initialize cluster ====="
 sudo kubeadm init --pod-network-cidr=10.244.0.0/16
 
-# Setup kubeconfig for kubectl
+#!/bin/bash
+set -e
+
+# -------------------------------
+# 1. Initialize Kubernetes Master
+# -------------------------------
+sudo kubeadm init --pod-network-cidr=10.244.0.0/16
+
+# -------------------------------
+# 2. Setup kubeconfig for the user
+# -------------------------------
 mkdir -p $HOME/.kube
 sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
-# Add KUBECONFIG to .bashrc if not already present
+# Only add KUBECONFIG to .bashrc if not already present
 grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || \
     echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
 
 # Apply for current session
 export KUBECONFIG=$HOME/.kube/config
+echo $KUBECONFIG 
+# -------------------------------
+# 3. Wait for API server to be ready
+# -------------------------------
+echo "Waiting for Kubernetes API server to become ready..."
+until kubectl get nodes &>/dev/null; do
+    sleep 5
+done
+
+# -------------------------------
+# 4. Test cluster
+# -------------------------------
+kubectl cluster-info
+kubectl get nodes
 
 # Test kubectl
 kubectl get nodes
