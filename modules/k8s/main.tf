@@ -117,18 +117,18 @@ resource "null_resource" "get_join_command" {
   depends_on = [aws_instance.master]
 
   # Run kubeadm on master to generate join command
-  provisioner "remote-exec" {
-    inline = [
-      "sudo kubeadm token create --print-join-command > /home/ubuntu/join-command.sh"
-    ]
+provisioner "remote-exec" {
+  inline = [
+    "sudo kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh"
+  ]
 
-    connection {
-      type        = "ssh"
-      host        = aws_instance.master[0].public_ip
-      user        = "ubuntu"
-      private_key = var.private_key
-    }
+  connection {
+    type        = "ssh"
+    host        = aws_instance.master[0].public_ip
+    user        = "ubuntu"
+    private_key = var.private_key
   }
+}
 
   # Copy join-command.sh back to local machine
   provisioner "local-exec" {
