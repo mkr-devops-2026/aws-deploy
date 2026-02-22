@@ -119,8 +119,9 @@ resource "null_resource" "get_join_command" {
   # Run kubeadm on master to generate join command
 provisioner "remote-exec" {
   inline = [
-    "sudo kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh"
+    "sudo kubeadm token create --print-join-command > /home/ubuntu/join-command.sh"
   ]
+
 
   connection {
     type        = "ssh"
