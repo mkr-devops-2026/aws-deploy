@@ -45,9 +45,6 @@ sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
-echo "===== Reset old cluster if exists ====="
-sudo kubeadm reset -f || true
-sudo rm -rf /etc/kubernetes /var/lib/etcd ~/.kube
 
 echo "===== Initialize cluster ====="
 sudo kubeadm init --pod-network-cidr=10.244.0.0/16
@@ -90,7 +87,5 @@ kubectl get nodes
 
 
 echo "===== Generate join command ====="
-kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh
-chmod +x /home/ubuntu/join-command.sh
-
+kubeadm token create --print-join-command
 echo "===== Master setup completed ====="
