@@ -2,11 +2,9 @@
 set -e
 
 echo "===== Generate unique hostname ====="
-IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
-HOSTNAME="k8s-worker-$${IP_LAST}"
+IP_LAST=$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
+HOSTNAME="k8s-worker-${IP_LAST}"
 sudo hostnamectl set-hostname $HOSTNAME
-echo "127.0.0.1 localhost" | sudo tee /etc/hosts
-echo "$(hostname -I | awk '{print $1}') $HOSTNAME" | sudo tee -a /etc/hosts
 
 echo "===== Disable swap ====="
 sudo swapoff -a
@@ -49,18 +47,5 @@ sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
-echo "===== Reset previous cluster data ====="
-sudo kubeadm reset -f || true
-sudo rm -rf /etc/kubernetes /var/lib/kubelet /etc/cni /var/lib/cni
-
-echo "===== Wait for join command ====="
-while [ ! -f /home/ubuntu/join-command.sh ]
-do
-  echo "Waiting for join-command.sh from master..."
-  sleep 10
-done
-
-echo "===== Join cluster ====="
-sudo bash /home/ubuntu/join-command.sh
 
 echo "===== Worker node setup complete ====="
