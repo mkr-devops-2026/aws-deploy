@@ -33,13 +33,13 @@ sudo apt-get update -y
 sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release conntrack socat
 
 echo "===== Install containerd ====="
-sudo apt-get install -y containerd
+sudo apt-get install -y containerd || { echo "ERROR: containerd failed to install"; exit 1; }
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
-# Align with master.sh: fix cgroup driver
 sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
-sudo systemctl restart containerd
 sudo systemctl enable containerd
+sudo systemctl restart containerd
+[ -S /var/run/containerd/containerd.sock ] || { echo "ERROR: containerd socket missing"; exit 1; }
 
 echo "===== Install Kubernetes packages ====="
 sudo mkdir -p /etc/apt/keyrings
@@ -54,8 +54,11 @@ sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
+echo "===== Enable IP forwarding ====="
+echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf
+sudo sysctl -p
+
 echo "===== Join cluster ====="
-# JOIN_COMMAND will be injected by Terraform templatefile
 sudo ${JOIN_COMMAND}
 
 echo "===== Worker node setup complete ====="
