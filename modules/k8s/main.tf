@@ -113,15 +113,13 @@ resource "aws_instance" "master" {
 # =====================
 # FETCH JOIN COMMAND
 # =====================
-# On master: generate join command and save to SSM
-resource "null_resource" "save_join_command" {
+resource "null_resource" "get_join_command" {
   depends_on = [aws_instance.master]
 
+  # Run kubeadm on master to generate join command
   provisioner "remote-exec" {
     inline = [
-      "JOIN_CMD=$(sudo kubeadm token create --print-join-command)",
-      "echo $JOIN_CMD > /home/ubuntu/join-command.sh",
-      "aws ssm put-parameter --name '/k8s/join_command' --value \"$JOIN_CMD\" --type String --overwrite"
+      "sudo kubeadm token create --print-join-command > /home/ubuntu/join-command.sh"
     ]
 
     connection {
@@ -131,15 +129,22 @@ resource "null_resource" "save_join_command" {
       private_key = var.private_key
     }
   }
+
+  # Copy join-command.sh back to local machine
+  provisioner "local-exec" {
+    command = "scp -i ${var.private_key} ubuntu@${aws_instance.master[0].public_ip}:/home/ubuntu/join-command.sh ${path.module}/join-command.sh"
+  }
 }
 
-# Now workers can read it
-data "aws_ssm_parameter" "join_command" {
-  depends_on = [null_resource.save_join_command]
-  name       = "/k8s/join_command"
+# Read the join command file into Terraform
+data "local_file" "join_command" {
+  depends_on = [null_resource.get_join_command]
+  filename   = "${path.module}/join-command.sh"
 }
 
-# Worker nodes
+# =====================
+# WORKER NODES
+# =====================
 resource "aws_instance" "worker" {
   count         = var.worker_count
   ami           = data.aws_ami.ubuntu.id
@@ -156,11 +161,11 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  depends_on = [null_resource.save_join_command]
+  depends_on = [null_resource.get_join_command]
 
   user_data = templatefile("${path.module}/../../scripts/worker.sh", {
     MASTER_IP    = aws_instance.master[0].private_ip
-    JOIN_COMMAND = data.aws_ssm_parameter.join_command.value
+    JOIN_COMMAND = chomp(data.local_file.join_command.content)
   })
 
   tags = {
