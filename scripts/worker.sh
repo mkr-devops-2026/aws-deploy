@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "===== Generate unique hostname ====="
+echo "===== Setting hostname ====="
 IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
 HOSTNAME="k8s-worker-$${IP_LAST}"
 sudo hostnamectl set-hostname "$HOSTNAME"
@@ -36,7 +36,7 @@ echo "===== Install containerd ====="
 sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
-# Fix cgroup driver mismatch
+# Align with master.sh: fix cgroup driver
 sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 sudo systemctl restart containerd
 sudo systemctl enable containerd
@@ -55,7 +55,7 @@ sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
 echo "===== Join cluster ====="
-# JOIN_COMMAND is injected by Terraform templatefile
+# JOIN_COMMAND will be injected by Terraform templatefile
 sudo ${JOIN_COMMAND}
 
 echo "===== Worker node setup complete ====="
