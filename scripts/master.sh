@@ -34,6 +34,7 @@ echo "===== Install containerd ====="
 sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 sudo systemctl restart containerd
 sudo systemctl enable containerd
 
@@ -45,47 +46,25 @@ sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
-
 echo "===== Initialize cluster ====="
 sudo kubeadm init --pod-network-cidr=10.244.0.0/16
-# -------------------------------
-# 2. Setup kubeconfig for the user
-# -------------------------------
+
+echo "===== Setup kubeconfig ====="
 mkdir -p $HOME/.kube
 sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
-
-# Only add KUBECONFIG to .bashrc if not already present
-grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || \
-    echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
-
-# Apply for current session
+grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
 export KUBECONFIG=$HOME/.kube/config
-echo $KUBECONFIG 
-# Test kubectl
-kubectl get nodes
+
 echo "===== Install Flannel CNI ====="
 kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml
 
-
-
 echo "===== Wait for control plane ====="
 sleep 30
-mkdir -p $HOME/.kube
-sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
-sudo chown $(id -u):$(id -g) $HOME/.kube/config
-
-# Only add KUBECONFIG to .bashrc if not already present
-grep -qxF 'export KUBECONFIG=$HOME/.kube/config' ~/.bashrc || \
-    echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
-
-# Apply for current session
-export KUBECONFIG=$HOME/.kube/config
-echo $KUBECONFIG 
-# Test kubectl
-kubectl get nodes
-
+kubectl get nodes || true
 
 echo "===== Generate join command ====="
-kubeadm token create --print-join-command
+kubeadm token create --print-join-command | tee /home/ubuntu/join-command.sh
+chmod +x /home/ubuntu/join-command.sh
+
 echo "===== Master setup completed ====="

@@ -2,9 +2,9 @@
 set -e
 
 echo "===== Generate unique hostname ====="
-IP_LAST=$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
+IP_LAST=$(hostname -I | awk '{print $1}' | cut -d'.' -f4)
 HOSTNAME="k8s-worker-${IP_LAST}"
-sudo hostnamectl set-hostname $HOSTNAME
+sudo hostnamectl set-hostname "$HOSTNAME"
 
 echo "===== Disable swap ====="
 sudo swapoff -a
@@ -36,6 +36,7 @@ echo "===== Install containerd ====="
 sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 sudo systemctl restart containerd
 sudo systemctl enable containerd
 
@@ -47,5 +48,7 @@ sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
+echo "===== Join cluster ====="
+sudo ${JOIN_COMMAND}
 
 echo "===== Worker node setup complete ====="
