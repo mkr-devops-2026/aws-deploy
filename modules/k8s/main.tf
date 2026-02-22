@@ -87,6 +87,7 @@ resource "aws_security_group" "k8s_sg" {
 # =====================
 # MASTER NODE
 # =====================
+# Master node
 resource "aws_instance" "master" {
   count         = var.master_count
   ami           = data.aws_ami.ubuntu.id
@@ -110,42 +111,7 @@ resource "aws_instance" "master" {
   }
 }
 
-# =====================
-# FETCH JOIN COMMAND
-# =====================
-resource "null_resource" "get_join_command" {
-  depends_on = [aws_instance.master]
-
-  # Run kubeadm on master to generate join command
-provisioner "remote-exec" {
-  inline = [
-    "sudo kubeadm token create --print-join-command > /home/ubuntu/join-command.sh"
-  ]
-
-
-  connection {
-    type        = "ssh"
-    host        = aws_instance.master[0].public_ip
-    user        = "ubuntu"
-    private_key = var.private_key
-  }
-}
-
-  # Copy join-command.sh back to local machine
-  provisioner "local-exec" {
-    command = "scp -i ${var.private_key} ubuntu@${aws_instance.master[0].public_ip}:/home/ubuntu/join-command.sh ${path.module}/join-command.sh"
-  }
-}
-
-# Read the join command file into Terraform
-data "local_file" "join_command" {
-  depends_on = [null_resource.get_join_command]
-  filename   = "${path.module}/join-command.sh"
-}
-
-# =====================
-# WORKER NODES
-# =====================
+# Worker nodes
 resource "aws_instance" "worker" {
   count         = var.worker_count
   ami           = data.aws_ami.ubuntu.id
@@ -162,12 +128,7 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  depends_on = [null_resource.get_join_command]
-
-  user_data = templatefile("${path.module}/../../scripts/worker.sh", {
-    MASTER_IP    = aws_instance.master[0].private_ip
-    JOIN_COMMAND = chomp(data.local_file.join_command.content)
-  })
+  user_data = file("${path.module}/../../scripts/worker.sh")
 
   tags = {
     Name = "k8s-worker-${count.index}"

@@ -1,11 +1,5 @@
 #!/bin/bash
 set -e
-exec > >(tee /var/log/worker-setup.log | logger -t worker-setup) 2>&1
-# Unique hostname based on IP last octet
-IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
-HOSTNAME="k8s-worker-$${IP_LAST}"
-echo "Setting hostname to $HOSTNAME"
-sudo hostnamectl set-hostname "$HOSTNAME"
 
 echo "===== Disable swap ====="
 sudo swapoff -a
@@ -28,17 +22,16 @@ EOF
 sudo sysctl --system
 
 echo "===== Install dependencies ====="
-sudo apt-get update -y || sudo apt-get update -y
+sudo apt-get update -y
 sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release conntrack socat
 
 echo "===== Install containerd ====="
-sudo apt-get install -y containerd || { echo "ERROR: containerd failed to install"; exit 1; }
+sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
 sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 sudo systemctl enable containerd
 sudo systemctl restart containerd
-[ -S /var/run/containerd/containerd.sock ] || { echo "ERROR: containerd socket missing"; exit 1; }
 
 echo "===== Install Kubernetes packages ====="
 sudo mkdir -p /etc/apt/keyrings
@@ -55,16 +48,5 @@ echo "===== Enable IP forwarding ====="
 echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 
-echo "===== Reset kubeadm state ====="
-sudo kubeadm reset -f || true
-sudo rm -rf /etc/cni/net.d /etc/kubernetes
-
-echo "===== Verify containerd ====="
-sudo systemctl enable containerd
-sudo systemctl restart containerd
-[ -S /var/run/containerd/containerd.sock ] || { echo "ERROR: containerd socket missing"; exit 1; }
-
-echo "===== Join cluster ====="
-sudo ${JOIN_COMMAND}
-
 echo "===== Worker node setup complete ====="
+echo "Run kubeadm join manually after master init."
