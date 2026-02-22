@@ -118,6 +118,9 @@ resource "null_resource" "get_join_command" {
 
   provisioner "remote-exec" {
     inline = [
+      "echo 'Waiting for joincommand.sh to be created...'",
+      "while [ ! -f /tmp/joincommand.sh ]; do sleep 15; done",
+      "echo 'Join command file found:'",
       "cat /tmp/joincommand.sh"
     ]
 
@@ -125,7 +128,8 @@ resource "null_resource" "get_join_command" {
       type        = "ssh"
       host        = aws_instance.master[0].public_ip
       user        = "ubuntu"
-      private_key = var.private_key
+      private_key = file(var.private_key_path)
+      timeout     = "10m"
     }
   }
 }
