@@ -113,26 +113,26 @@ resource "aws_instance" "master" {
 # =====================
 # FETCH JOIN COMMAND
 # =====================
-resource "null_resource" "get_join_command" {
-  depends_on = [aws_instance.master]
+# resource "null_resource" "get_join_command" {
+#   depends_on = [aws_instance.master]
 
-  provisioner "remote-exec" {
-    inline = [
-      "echo 'Waiting for joincommand.sh to be created...'",
-      "while [ ! -f /tmp/joincommand.sh ]; do sleep 15; done",
-      "echo 'Join command file found:'",
-      "cat /tmp/joincommand.sh"
-    ]
+#   provisioner "remote-exec" {
+#     inline = [
+#       "echo 'Waiting for joincommand.sh to be created...'",
+#       "while [ ! -f /tmp/joincommand.sh ]; do sleep 15; done",
+#       "echo 'Join command file found:'",
+#       "cat /tmp/joincommand.sh"
+#     ]
 
-    connection {
-      type        = "ssh"
-      host        = aws_instance.master[0].public_ip
-      user        = "ubuntu"
-      private_key = var.private_key
-      timeout     = "10m"
-    }
-  }
-}
+#     connection {
+#       type        = "ssh"
+#       host        = aws_instance.master[0].public_ip
+#       user        = "ubuntu"
+#       private_key = var.private_key
+#       timeout     = "10m"
+#     }
+#   }
+# }
 
 # =====================
 # WORKER NODES
