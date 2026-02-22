@@ -2,8 +2,8 @@
 set -e
 
 echo "===== Generate unique hostname ====="
-IP_LAST=$(hostname -I | awk '{print $1}' | cut -d'.' -f4)
-HOSTNAME="k8s-worker-${IP_LAST}"
+IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
+HOSTNAME="k8s-worker-$${IP_LAST}"
 sudo hostnamectl set-hostname $HOSTNAME
 echo "127.0.0.1 localhost" | sudo tee /etc/hosts
 echo "$(hostname -I | awk '{print $1}') $HOSTNAME" | sudo tee -a /etc/hosts
