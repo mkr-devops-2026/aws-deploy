@@ -125,7 +125,7 @@ resource "null_resource" "get_join_command" {
       type        = "ssh"
       host        = aws_instance.master[0].public_ip
       user        = "ubuntu"
-      private_key = file(var.private_key_path)
+      private_key = var.private_key
     }
   }
 }
