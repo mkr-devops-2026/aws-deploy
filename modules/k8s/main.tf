@@ -113,14 +113,14 @@ resource "aws_instance" "master" {
 # =====================
 # FETCH JOIN COMMAND
 # =====================
-resource "null_resource" "get_join_command" {
+# On master: generate join command and save to SSM
+resource "null_resource" "save_join_command" {
   depends_on = [aws_instance.master]
 
   provisioner "remote-exec" {
     inline = [
-      # Wait until join-command.sh exists
-      "while [ ! -f /home/ubuntu/join-command.sh ]; do sleep 10; done",
-      "cat /home/ubuntu/join-command.sh"
+      "JOIN_CMD=$(sudo kubeadm token create --print-join-command)",
+      "aws ssm put-parameter --name '/k8s/join_command' --value \"$JOIN_CMD\" --type String --overwrite"
     ]
 
     connection {
@@ -128,19 +128,16 @@ resource "null_resource" "get_join_command" {
       host        = aws_instance.master[0].public_ip
       user        = "ubuntu"
       private_key = var.private_key
-      timeout     = "10m"
     }
   }
 }
 
-# Capture the join command output
-output "join_command" {
-  value = null_resource.get_join_command.provisioner[0].inline
+# Fetch join command from SSM
+data "aws_ssm_parameter" "join_command" {
+  name = "/k8s/join_command"
 }
 
-# =====================
-# WORKER NODES
-# =====================
+# Worker nodes
 resource "aws_instance" "worker" {
   count         = var.worker_count
   ami           = data.aws_ami.ubuntu.id
@@ -157,11 +154,11 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  depends_on = [null_resource.get_join_command]
+  depends_on = [null_resource.save_join_command]
 
   user_data = templatefile("${path.module}/../../scripts/worker.sh", {
     MASTER_IP    = aws_instance.master[0].private_ip
-    JOIN_COMMAND = chomp(null_resource.get_join_command.provisioner[0].inline)
+    JOIN_COMMAND = data.aws_ssm_parameter.join_command.value
   })
 
   tags = {
