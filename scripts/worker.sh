@@ -2,7 +2,7 @@
 set -e
 
 echo "===== Generate unique hostname ====="
-IP_LAST=$$(hostname -I | awk '{print $1}' | cut -d'.' -f4)
+IP_LAST=$$(hostname -I | awk '{print $$1}' | cut -d'.' -f4)
 HOSTNAME="k8s-worker-$${IP_LAST}"
 sudo hostnamectl set-hostname "$HOSTNAME"
 
@@ -36,19 +36,26 @@ echo "===== Install containerd ====="
 sudo apt-get install -y containerd
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
+# Fix cgroup driver mismatch
 sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 sudo systemctl restart containerd
 sudo systemctl enable containerd
 
 echo "===== Install Kubernetes packages ====="
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes.list
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] \
+https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" \
+  | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
 sudo apt-get update -y
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
 echo "===== Join cluster ====="
+# JOIN_COMMAND is injected by Terraform templatefile
 sudo ${JOIN_COMMAND}
 
 echo "===== Worker node setup complete ====="
