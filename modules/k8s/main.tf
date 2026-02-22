@@ -153,7 +153,7 @@ resource "aws_instance" "worker" {
     delete_on_termination = true
   }
 
-  depends_on = [null_resource.get_join_command]
+  # depends_on = [null_resource.get_join_command]
 
   user_data = templatefile("${path.module}/../../scripts/worker.sh", {
     MASTER_IP    = aws_instance.master[0].private_ip
