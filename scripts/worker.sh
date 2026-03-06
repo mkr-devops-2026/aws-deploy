@@ -1,87 +1,52 @@
 #!/bin/bash
 set -e
 
-LOG=/var/log/k8s-worker.log
-exec > >(tee -a $LOG) 2>&1
+echo "===== Disable swap ====="
+sudo swapoff -a
+sudo sed -i '/ swap / s/^/#/' /etc/fstab
 
-echo "===== WORKER NODE SETUP START ====="
-
-# Set hostname
-hostnamectl set-hostname k8s-worker
-
-# Update hosts file
-cat <<EOF >> /etc/hosts
-127.0.0.1 localhost
-k8s-master
-k8s-worker
-EOF
-
-# Disable swap
-swapoff -a
-sed -i '/ swap / s/^/#/g' /etc/fstab
-
-# Kernel modules
-cat <<EOF | tee /etc/modules-load.d/k8s.conf
+echo "===== Load kernel modules ====="
+cat <<EOF | sudo tee /etc/modules-load.d/k8s.conf
 overlay
 br_netfilter
 EOF
+sudo modprobe overlay
+sudo modprobe br_netfilter
 
-modprobe overlay
-modprobe br_netfilter
-
-# Sysctl
-cat <<EOF | tee /etc/sysctl.d/k8s.conf
-net.bridge.bridge-nf-call-iptables=1
-net.bridge.bridge-nf-call-ip6tables=1
-net.ipv4.ip_forward=1
+echo "===== Sysctl config ====="
+cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
+net.bridge.bridge-nf-call-iptables  = 1
+net.ipv4.ip_forward                 = 1
+net.bridge.bridge-nf-call-ip6tables = 1
 EOF
+sudo sysctl --system
 
-sysctl --system
+echo "===== Install dependencies ====="
+sudo apt-get update -y
+sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release conntrack socat
 
-# Packages
-apt-get update -y
-apt-get install -y ca-certificates curl gnupg lsb-release apt-transport-https
+echo "===== Install containerd ====="
+sudo apt-get install -y containerd
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+sudo systemctl enable containerd
+sudo systemctl restart containerd
 
-# Install containerd
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-
-echo "deb [signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" \
-| tee /etc/apt/sources.list.d/docker.list
-
-apt-get update -y
-apt-get install -y containerd.io
-
-mkdir -p /etc/containerd
-containerd config default > /etc/containerd/config.toml
-sed -i 's/SystemdCgroup = false/SystemdCgroup = true/g' /etc/containerd/config.toml
-
-systemctl restart containerd
-systemctl enable containerd
-
-# Kubernetes packages
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-
+echo "===== Install Kubernetes packages ====="
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /" \
-| tee /etc/apt/sources.list.d/kubernetes.list
+  | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
-apt-get update -y
-apt-get install -y kubelet kubeadm kubectl
-apt-mark hold kubelet kubeadm kubectl
+sudo apt-get update -y
+sudo apt-get install -y kubelet kubeadm kubectl
+sudo apt-mark hold kubelet kubeadm kubectl
 
-systemctl enable kubelet
-systemctl start kubelet
+echo "===== Enable IP forwarding ====="
+echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf
+sudo sysctl -p
 
-# Reset if rerun
-kubeadm reset -f || true
-
-# Wait for master join command
-sleep 60
-
-if [ -f /joincommand.sh ]; then
-  bash /joincommand.sh
-else
-  echo "Join command not found. Please copy from master."
-fi
-
-echo "===== WORKER NODE READY ====="
+echo "===== Worker node setup complete ====="
+echo "Run kubeadm join manually after master init."

@@ -8,14 +8,16 @@ data "aws_ami" "ubuntu" {
   }
 }
 
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
 resource "aws_vpc" "k8s_vpc" {
   cidr_block           = "10.0.0.0/16"
-  enable_dns_hostnames = true
   enable_dns_support   = true
+  enable_dns_hostnames = true
 
-  tags = {
-    Name = "k8s-vpc"
-  }
+  tags = { Name = "k8s-vpc" }
 }
 
 resource "aws_subnet" "k8s_subnet" {
@@ -23,21 +25,12 @@ resource "aws_subnet" "k8s_subnet" {
   cidr_block        = "10.0.1.0/24"
   availability_zone = data.aws_availability_zones.available.names[0]
 
-  tags = {
-    Name = "k8s-subnet"
-  }
-}
-
-data "aws_availability_zones" "available" {
-  state = "available"
+  tags = { Name = "k8s-subnet" }
 }
 
 resource "aws_internet_gateway" "k8s_igw" {
   vpc_id = aws_vpc.k8s_vpc.id
-
-  tags = {
-    Name = "k8s-igw"
-  }
+  tags   = { Name = "k8s-igw" }
 }
 
 resource "aws_route_table" "k8s_rt" {
@@ -48,9 +41,7 @@ resource "aws_route_table" "k8s_rt" {
     gateway_id = aws_internet_gateway.k8s_igw.id
   }
 
-  tags = {
-    Name = "k8s-rt"
-  }
+  tags = { Name = "k8s-rt" }
 }
 
 resource "aws_route_table_association" "k8s_rta" {
@@ -90,18 +81,20 @@ resource "aws_security_group" "k8s_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  tags = {
-    Name = "k8s-sg"
-  }
+  tags = { Name = "k8s-sg" }
 }
 
+# =====================
+# MASTER NODE
+# =====================
+# Master node
 resource "aws_instance" "master" {
-  count                       = var.master_count
-  ami                         = data.aws_ami.ubuntu.id
-  instance_type               = "t3.micro"
-  key_name                    = var.key_name
-  subnet_id                   = aws_subnet.k8s_subnet.id
-  security_groups             = []
+  count         = var.master_count
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = "t3.small"
+  key_name      = var.key_name
+  subnet_id     = aws_subnet.k8s_subnet.id
+
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
 
@@ -118,13 +111,14 @@ resource "aws_instance" "master" {
   }
 }
 
+# Worker nodes
 resource "aws_instance" "worker" {
-  count                       = var.worker_count
-  ami                         = data.aws_ami.ubuntu.id
-  instance_type               = "t3.micro"
-  key_name                    = var.key_name
-  subnet_id                   = aws_subnet.k8s_subnet.id
-  security_groups             = []
+  count         = var.worker_count
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = "t3.small"
+  key_name      = var.key_name
+  subnet_id     = aws_subnet.k8s_subnet.id
+
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
 
@@ -140,4 +134,3 @@ resource "aws_instance" "worker" {
     Name = "k8s-worker-${count.index}"
   }
 }
-

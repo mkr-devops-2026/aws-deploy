@@ -3,4 +3,5 @@ module "k8s_cluster" {
   key_name     = var.key_name
   master_count = var.master_count
   worker_count = var.worker_count
+  private_key  = var.private_key
 }
