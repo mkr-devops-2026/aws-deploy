@@ -1,0 +1,113 @@
+name: Terraform K8s Infra
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Choose action: plan, apply or destroy"
+        required: true
+        default: plan
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+
+jobs:
+  k8s-infra-terraform:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./k8s   # Root Terraform module
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        
+      - name: Write SSH private key
+        run: |
+          echo "${{ secrets.AWS_PEM_KEY }}" > aws-key1.pem
+          chmod 400 aws-key1.pem
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      # =========================
+      # Backend setup (ONLY on apply)
+      # =========================
+    #   - name: Setup Backend (S3 + DynamoDB)
+    #     if: ${{ github.event.inputs.action != 'destroy' }}
+    #     working-directory: ./backend-setup
+    #     run: |
+    #       terraform init -input=false
+    #       terraform apply -auto-approve
+    #     env:
+    #       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+    #       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    #       AWS_DEFAULT_REGION: us-east-1
+
+      # =========================
+      # Terraform Init
+      # =========================
+      - name: Terraform Init
+        run: terraform init -migrate-state -force-copy -input=false -lock-timeout=5m
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      # =========================
+      # Terraform Plan
+      # =========================
+      - name: Terraform Plan
+        if: github.event.inputs.action == 'plan'
+        run: terraform plan
+        env:
+          TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
+          TF_VAR_private_key: "${{ github.workspace }}/aws-key1.pem"
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+
+      # =========================
+      # Terraform Apply
+      # =========================
+      - name: Terraform Apply
+        if: github.event.inputs.action == 'apply'
+        run: terraform apply -auto-approve
+        env:
+          TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
+          TF_VAR_private_key: ${{ secrets.AWS_PEM_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+
+      # =========================
+      # Terraform Destroy (infra only, NOT backend)
+      # =========================
+      - name: Terraform Destroy
+        if: github.event.inputs.action == 'destroy'
+        run: terraform destroy -auto-approve
+        env:
+          TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+          TF_VAR_master_count: "1"
+          TF_VAR_worker_count: "2"
+          TF_VAR_private_key: ${{ secrets.AWS_PEM_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
