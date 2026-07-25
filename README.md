@@ -13,8 +13,8 @@ cluster using **kubeadm**.
     -   2 Worker Nodes
 
 ------------------------------------------------------------------------
-## RUN MANUALLY TO SETUP FULL CLUSTER ON CLI
-# Step 1: Initialize the Control Plane
+# RUN MANUALLY TO SETUP FULL CLUSTER ON CLI
+## Step 1: Initialize the Control Plane
 
 Run the following commands on the **master node**:
 
@@ -42,7 +42,7 @@ kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.27.3/
 
 ------------------------------------------------------------------------
 
-# Step 2: Verify the Control Plane
+## Step 2: Verify the Control Plane
 
 ``` bash
 kubectl get nodes
@@ -57,7 +57,7 @@ ip-10-0-1-4   Ready    control-plane   v1.31.14
 
 ------------------------------------------------------------------------
 
-# Step 3: Generate the Worker Join Command
+## Step 3: Generate the Worker Join Command
 
 On the master node:
 
@@ -77,7 +77,7 @@ Copy this command and run it on each worker node.
 
 ------------------------------------------------------------------------
 
-# Step 4: Join Worker Nodes
+## Step 4: Join Worker Nodes
 
 Run the generated command on **each worker node**.
 
@@ -104,7 +104,7 @@ Repeat the same command on every worker node.
 
 ------------------------------------------------------------------------
 
-# Step 5: Verify the Cluster
+## Step 5: Verify the Cluster
 
 Immediately after joining, worker nodes may appear as **NotReady**.
 
@@ -165,3 +165,177 @@ kubectl cluster-info
 -   Worker nodes briefly entered the `NotReady` state before
     transitioning to `Ready`.
 -   The Kubernetes cluster is now fully operational.
+
+# Cluster Validation
+
+After all worker nodes have joined the cluster, verify the cluster health using the following commands.
+
+## Verify Nodes
+
+```bash
+kubectl get nodes
+```
+
+Output:
+
+```text
+NAME            STATUS   ROLES           AGE   VERSION
+ip-10-0-1-4     Ready    control-plane   44m   v1.31.14
+ip-10-0-1-134   Ready    <none>          14m   v1.31.14
+ip-10-0-1-154   Ready    <none>          14m   v1.31.14
+```
+
+**Verification**
+
+- ✅ Control plane is in the `Ready` state.
+- ✅ Worker Node 1 is in the `Ready` state.
+- ✅ Worker Node 2 is in the `Ready` state.
+- ✅ All three nodes have successfully joined the Kubernetes cluster.
+
+---
+
+## Verify System Pods
+
+```bash
+kubectl get pods -A
+```
+
+Output (abridged):
+
+```text
+NAMESPACE     NAME                                       READY   STATUS
+kube-system   calico-kube-controllers-798f56bb9d-lw6t6   1/1     Running
+kube-system   calico-node-gvbrq                          1/1     Running
+kube-system   calico-node-kvjwg                          1/1     Running
+kube-system   calico-node-vh772                          1/1     Running
+kube-system   coredns-7c65d6cfc9-855fn                   1/1     Running
+kube-system   coredns-7c65d6cfc9-p2vqx                   1/1     Running
+kube-system   etcd-ip-10-0-1-4                           1/1     Running
+kube-system   kube-apiserver-ip-10-0-1-4                 1/1     Running
+kube-system   kube-controller-manager-ip-10-0-1-4        1/1     Running
+kube-system   kube-proxy-7dc2g                           1/1     Running
+kube-system   kube-proxy-89tf7                           1/1     Running
+kube-system   kube-proxy-b55bh                           1/1     Running
+kube-system   kube-scheduler-ip-10-0-1-4                 1/1     Running
+```
+
+### Verification
+
+All critical Kubernetes components are healthy:
+
+| Component | Status |
+|-----------|--------|
+| kube-apiserver | ✅ Running |
+| etcd | ✅ Running |
+| kube-controller-manager | ✅ Running |
+| kube-scheduler | ✅ Running |
+| CoreDNS | ✅ Running |
+| kube-proxy | ✅ Running on all nodes |
+| Calico Node | ✅ Running on all nodes |
+| Calico Controllers | ✅ Running |
+
+---
+
+## Verify Namespaces
+
+```bash
+kubectl get namespaces
+```
+
+Output:
+
+```text
+NAME              STATUS
+default           Active
+kube-node-lease   Active
+kube-public       Active
+kube-system       Active
+```
+
+### Verification
+
+All default Kubernetes namespaces are active and healthy.
+
+---
+
+## Verify Cluster Information
+
+```bash
+kubectl cluster-info
+```
+
+Output:
+
+```text
+Kubernetes control plane is running at https://10.0.1.4:6443
+
+CoreDNS is running at
+https://10.0.1.4:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+```
+
+### Verification
+
+- Kubernetes API Server is reachable.
+- CoreDNS service is operational.
+- Control plane is functioning correctly.
+
+---
+
+# Final Cluster Architecture
+
+```text
+                     Kubernetes Cluster
+
+                 +--------------------------+
+                 |     Control Plane        |
+                 |--------------------------|
+                 | kube-apiserver           |
+                 | etcd                     |
+                 | scheduler                |
+                 | controller-manager       |
+                 +------------+-------------+
+                              |
+         --------------------------------------------
+         |                                          |
++----------------------+                 +----------------------+
+|     Worker Node 1    |                 |     Worker Node 2    |
+|----------------------|                 |----------------------|
+| kubelet              |                 | kubelet              |
+| kube-proxy           |                 | kube-proxy           |
+| Calico               |                 | Calico               |
++----------------------+                 +----------------------+
+```
+
+---
+
+# Cluster Health Summary
+
+| Check | Status |
+|--------|--------|
+| Kubernetes Control Plane | ✅ Healthy |
+| Worker Node 1 | ✅ Ready |
+| Worker Node 2 | ✅ Ready |
+| Calico Networking | ✅ Installed and Running |
+| CoreDNS | ✅ Running |
+| kube-proxy | ✅ Running on all nodes |
+| API Server | ✅ Reachable |
+| etcd | ✅ Healthy |
+| Cluster Networking | ✅ Functional |
+| Overall Cluster Status | ✅ Production Ready |
+
+---
+
+## Conclusion
+
+The Kubernetes cluster has been successfully provisioned using **kubeadm** on AWS EC2 instances.
+
+The deployment includes:
+
+- One Control Plane node
+- Two Worker nodes
+- Containerd as the container runtime
+- Calico as the CNI plugin
+- CoreDNS for service discovery
+- Fully operational Kubernetes networking
+
+All nodes are in the **Ready** state, all system pods are **Running**, and the cluster is ready for deploying applications and workloads.
