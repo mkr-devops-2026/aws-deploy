@@ -6,7 +6,7 @@ provider "aws" {
 # S3 bucket for tfstate
 # -------------------
 resource "aws_s3_bucket" "terraform_state" {
-  bucket = "k8s-terraform-state-us-east-1-2024"
+  bucket = "k8s-backend-terraform-state-us-east-1-2026"
 
   lifecycle {
     prevent_destroy = true
