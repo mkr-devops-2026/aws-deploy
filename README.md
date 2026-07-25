@@ -1,5 +1,31 @@
-# Kubernetes Cluster Setup using `kubeadm` on AWS EC2 Run Manually After Instances creation
+# Kubernetes Cluster Setup using kubeadm on AWS EC2
 
+## Manual Cluster Initialization After EC2 Provisioning
+> **Note**
+>
+> The Kubernetes initialization commands are included in the EC2 user-data script. However, during automated provisioning with Terraform, these commands may execute before the Kubernetes control plane and required services are fully initialized.
+>
+> As a result, commands such as `kubeadm init`, `kubectl`, and the Calico installation may not complete successfully during instance boot.
+>
+> Therefore, after all EC2 instances are created and become reachable via SSH, execute the following steps manually to complete the Kubernetes cluster setup.
+
+## Prerequisites
+
+Before proceeding, ensure the following:
+
+- AWS EC2 instances are created successfully.
+- Master and worker nodes are reachable through SSH.
+- Security Groups allow Kubernetes communication:
+  - TCP 6443
+  - TCP 2379-2380
+  - TCP 10250
+  - TCP 10257
+  - TCP 10259
+  - NodePort range 30000-32767
+  - All traffic between cluster nodes
+- Containerd is installed and running.
+- kubeadm, kubelet, and kubectl are installed.
+- 
 ## Overview
 
 This guide documents the successful creation of a three-node Kubernetes
