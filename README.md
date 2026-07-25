@@ -1,4 +1,4 @@
-# Kubernetes Cluster Setup using `kubeadm` on AWS EC2
+# Kubernetes Cluster Setup using `kubeadm` on AWS EC2 Run Manually After Instances creation
 
 ## Overview
 
@@ -13,7 +13,7 @@ cluster using **kubeadm**.
     -   2 Worker Nodes
 
 ------------------------------------------------------------------------
-
+## RUN MANUALLY TO SETUP FULL CLUSTER ON CLI
 # Step 1: Initialize the Control Plane
 
 Run the following commands on the **master node**:
