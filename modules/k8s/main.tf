@@ -136,7 +136,7 @@ resource "aws_security_group" "k8s_sg" {
 resource "aws_instance" "master" {
   count         = var.master_count
   ami           = data.aws_ami.ubuntu.id
-  instance_type = "t3.small"
+  instance_type = "t3.large"
   key_name      = var.key_name
   subnet_id     = aws_subnet.k8s_subnet.id
 
@@ -144,8 +144,8 @@ resource "aws_instance" "master" {
   associate_public_ip_address = true
 
   root_block_device {
-    volume_type           = "gp2"
-    volume_size           = 25
+    volume_type           = "gp3"
+    volume_size           = 100
     delete_on_termination = true
   }
 
@@ -160,7 +160,7 @@ resource "aws_instance" "master" {
 resource "aws_instance" "worker" {
   count         = var.worker_count
   ami           = data.aws_ami.ubuntu.id
-  instance_type = "t3.small"
+  instance_type = "t3.large"
   key_name      = var.key_name
   subnet_id     = aws_subnet.k8s_subnet.id
 
@@ -168,8 +168,8 @@ resource "aws_instance" "worker" {
   associate_public_ip_address = true
 
   root_block_device {
-    volume_type           = "gp2"
-    volume_size           = 25
+    volume_type           = "gp3"
+    volume_size           = 100
     delete_on_termination = true
   }
 
