@@ -136,7 +136,7 @@ resource "aws_security_group" "k8s_sg" {
 resource "aws_instance" "master" {
   count         = var.master_count
   ami           = data.aws_ami.ubuntu.id
-  instance_type = "t3.large"
+  instance_type = "t3.medium"
   key_name      = var.key_name
   subnet_id     = aws_subnet.k8s_subnet.id
 
