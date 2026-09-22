@@ -7,7 +7,7 @@ variable "key_name" {
   default     = "aws-key1"
 }
 variable "instance_type" {
-  default = "t3.micro"
+  default = "t3.large"
 }
 
 variable "master_count" {
