@@ -143,7 +143,7 @@ resource "aws_instance" "master" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.small"
   key_name      = var.key_name
-  subnet_id     = aws_subnet.k8s_subnet.id
+  subnet_id     = aws_subnet.k8s_subnet[0].id
 
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
@@ -167,7 +167,7 @@ resource "aws_instance" "worker" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.small"
   key_name      = var.key_name
-  subnet_id     = aws_subnet.k8s_subnet.id
+  subnet_id     = aws_subnet.k8s_subnet[0].id
 
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
