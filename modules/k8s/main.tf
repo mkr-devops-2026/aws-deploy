@@ -21,11 +21,15 @@ resource "aws_vpc" "k8s_vpc" {
 }
 
 resource "aws_subnet" "k8s_subnet" {
-  vpc_id            = aws_vpc.k8s_vpc.id
-  cidr_block        = "10.0.1.0/24"
-  availability_zone = data.aws_availability_zones.available.names[0]
+  count = 2
 
-  tags = { Name = "k8s-subnet" }
+  vpc_id            = aws_vpc.k8s_vpc.id
+  cidr_block        = "10.0.${count.index + 1}.0/24"
+  availability_zone = data.aws_availability_zones.available.names[count.index]
+
+  tags = {
+    Name = "k8s-subnet-${count.index + 1}"
+  }
 }
 
 resource "aws_internet_gateway" "k8s_igw" {
@@ -45,7 +49,8 @@ resource "aws_route_table" "k8s_rt" {
 }
 
 resource "aws_route_table_association" "k8s_rta" {
-  subnet_id      = aws_subnet.k8s_subnet.id
+ count = 2
+  subnet_id      = aws_subnet.k8s_subnet[count.index].id
   route_table_id = aws_route_table.k8s_rt.id
 }
 
@@ -138,7 +143,7 @@ resource "aws_instance" "master" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.small"
   key_name      = var.key_name
-  subnet_id     = aws_subnet.k8s_subnet.id
+  subnet_id     = aws_subnet.k8s_subnet[0].id
 
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
@@ -162,7 +167,7 @@ resource "aws_instance" "worker" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.small"
   key_name      = var.key_name
-  subnet_id     = aws_subnet.k8s_subnet.id
+  subnet_id     = aws_subnet.k8s_subnet[0].id
 
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
