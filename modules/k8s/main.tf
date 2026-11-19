@@ -134,7 +134,24 @@ resource "aws_security_group" "k8s_sg" {
     Name = "k8s-sg"
   }
 }
+resource "aws_iam_role" "k8s_master_role" {
+  name = "k8s-master-role"
 
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+
+        Principal = {
+          Service = "ec2.amazonaws.com"
+        }
+
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+}
 resource "aws_iam_role_policy_attachment" "master_ecr_readonly" {
   role       = aws_iam_role.k8s_master_role.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
