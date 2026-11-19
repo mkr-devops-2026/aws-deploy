@@ -134,6 +134,17 @@ resource "aws_security_group" "k8s_sg" {
     Name = "k8s-sg"
   }
 }
+
+resource "aws_iam_role_policy_attachment" "master_ecr_readonly" {
+  role       = aws_iam_role.k8s_master_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+resource "aws_iam_instance_profile" "master_profile" {
+  name = "k8s-master-profile"
+  role = aws_iam_role.k8s_master_role.name
+}
+
 # =====================
 # MASTER NODE
 # =====================
@@ -144,7 +155,7 @@ resource "aws_instance" "master" {
   instance_type = "t3.small"
   key_name      = var.key_name
   subnet_id     = aws_subnet.k8s_subnet[0].id
-
+  iam_instance_profile = aws_iam_instance_profile.master_profile.name
   vpc_security_group_ids      = [aws_security_group.k8s_sg.id]
   associate_public_ip_address = true
 
