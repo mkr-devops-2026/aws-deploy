@@ -181,7 +181,7 @@ resource "aws_instance" "master" {
     volume_size           = 25
     delete_on_termination = true
   }
-
+  user_data_replace_on_change = true
   user_data = join("\n", [
   file("${path.module}/../../scripts/master.sh"),
 
@@ -217,7 +217,7 @@ resource "aws_instance" "worker" {
     volume_size           = 25
     delete_on_termination = true
   }
-
+  user_data_replace_on_change = true
   user_data = join("\n", [
   file("${path.module}/../../scripts/worker.sh"),
 
