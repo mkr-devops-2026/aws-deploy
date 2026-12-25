@@ -181,8 +181,20 @@ resource "aws_instance" "master" {
     volume_size           = 100
     delete_on_termination = true
   }
+  user_data_replace_on_change = true
+  user_data = join("\n", [
+  file("${path.module}/../../scripts/master.sh"),
 
-  user_data = file("${path.module}/../../scripts/master.sh")
+  # Create scripts directory
+  "mkdir -p /home/ubuntu/scripts",
+
+  # Copy post-master.sh
+  "echo '${base64encode(file("${path.module}/../../scripts/post-master.sh"))}' | base64 -d > /home/ubuntu/scripts/post-master.sh",
+
+  # Set ownership and permissions
+  "chown -R ubuntu:ubuntu /home/ubuntu/scripts",
+  "chmod +x /home/ubuntu/scripts/post-master.sh"
+])
 
   tags = {
     Name = "k8s-master-${count.index}"
@@ -205,8 +217,20 @@ resource "aws_instance" "worker" {
     volume_size           = 100
     delete_on_termination = true
   }
+  user_data_replace_on_change = true
+  user_data = join("\n", [
+  file("${path.module}/../../scripts/worker.sh"),
 
-  user_data = file("${path.module}/../../scripts/worker.sh")
+  # Create scripts directory
+  "mkdir -p /home/ubuntu/scripts",
+
+  # Copy post-worker.sh
+  "echo '${base64encode(file("${path.module}/../../scripts/post-worker.sh"))}' | base64 -d > /home/ubuntu/scripts/post-worker.sh",
+
+  # Set ownership and permissions
+  "chown -R ubuntu:ubuntu /home/ubuntu/scripts",
+  "chmod +x /home/ubuntu/scripts/post-worker.sh"
+])
 
   tags = {
     Name = "k8s-worker-${count.index}"
