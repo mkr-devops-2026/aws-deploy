@@ -43,6 +43,8 @@ Run These workflows to create required node and cluster configuration
 
 <img width="1916" height="836" alt="image" src="https://github.com/user-attachments/assets/9bd86dc9-0b7c-4c45-8f1b-14020ad02ec2" />
 <img width="1907" height="886" alt="image" src="https://github.com/user-attachments/assets/3cb4d574-bd39-4f9e-8e38-1de930d66be3" />
+<img width="551" height="82" alt="image" src="https://github.com/user-attachments/assets/ce3c20d7-3cf6-4c58-a919-a95e00856724" />
+<img width="1582" height="80" alt="image" src="https://github.com/user-attachments/assets/32fa5896-47d0-4d65-af11-76b8513dc2ba" />
 
 # RUN MANUALLY TO SETUP FULL CLUSTER ON CLI
 ## Step 1: Initialize the Control Plane
